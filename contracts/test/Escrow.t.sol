@@ -573,6 +573,43 @@ contract EscrowTest is Test {
         assertEq(token.balanceOf(seller), AMOUNT);
     }
 
+    function test_ConfirmDelivery_RollsBackStateWhenTransferFails() public {
+        TransferRejectingERC20 rejectingToken = new TransferRejectingERC20();
+        Escrow rejectingEscrow = new Escrow(address(rejectingToken), resolver, PAYMENT_WINDOW, CONFIRM_WINDOW);
+
+        vm.prank(seller);
+        uint256 invoiceId = rejectingEscrow.createInvoice(buyer, AMOUNT);
+
+        rejectingToken.mint(buyer, AMOUNT);
+        vm.prank(buyer);
+        rejectingToken.approve(address(rejectingEscrow), AMOUNT);
+        vm.prank(buyer);
+        rejectingEscrow.payInvoice(invoiceId);
+
+        rejectingToken.setRejectTransfers(true);
+
+        vm.prank(buyer);
+        vm.expectRevert();
+        rejectingEscrow.confirmDelivery(invoiceId);
+
+        (,,, Escrow.InvoiceStatus status,,) = rejectingEscrow.invoices(invoiceId);
+        assertEq(uint256(status), uint256(Escrow.InvoiceStatus.Paid));
+        assertEq(rejectingToken.balanceOf(address(rejectingEscrow)), AMOUNT);
+        assertEq(rejectingToken.balanceOf(buyer), 0);
+        assertEq(rejectingToken.balanceOf(seller), 0);
+
+        rejectingToken.setRejectTransfers(false);
+
+        vm.prank(buyer);
+        rejectingEscrow.confirmDelivery(invoiceId);
+
+        (,,, Escrow.InvoiceStatus statusAfter,,) = rejectingEscrow.invoices(invoiceId);
+        assertEq(uint256(statusAfter), uint256(Escrow.InvoiceStatus.Released));
+        assertEq(rejectingToken.balanceOf(address(rejectingEscrow)), 0);
+        assertEq(rejectingToken.balanceOf(seller), AMOUNT);
+        assertEq(rejectingToken.balanceOf(buyer), 0);
+    }
+
     function test_ClaimRelease_RevertsBeforeConfirmDeadline() public {
         uint256 invoiceId = _createPaidInvoice();
 
@@ -610,6 +647,46 @@ contract EscrowTest is Test {
         assertEq(uint256(status), uint256(Escrow.InvoiceStatus.Released));
         assertEq(token.balanceOf(seller), AMOUNT);
         assertEq(token.balanceOf(address(escrow)), 0);
+    }
+
+    function test_ClaimRelease_RollsBackStateWhenTransferFails() public {
+        TransferRejectingERC20 rejectingToken = new TransferRejectingERC20();
+        Escrow rejectingEscrow = new Escrow(address(rejectingToken), resolver, PAYMENT_WINDOW, CONFIRM_WINDOW);
+
+        vm.prank(seller);
+        uint256 invoiceId = rejectingEscrow.createInvoice(buyer, AMOUNT);
+
+        rejectingToken.mint(buyer, AMOUNT);
+        vm.prank(buyer);
+        rejectingToken.approve(address(rejectingEscrow), AMOUNT);
+        vm.prank(buyer);
+        rejectingEscrow.payInvoice(invoiceId);
+
+        (,,,,, uint256 paidAt) = rejectingEscrow.invoices(invoiceId);
+        vm.warp(paidAt + CONFIRM_WINDOW);
+
+        rejectingToken.setRejectTransfers(true);
+
+        vm.prank(seller);
+        vm.expectRevert();
+        rejectingEscrow.claimRelease(invoiceId);
+
+        (,,, Escrow.InvoiceStatus status,,) = rejectingEscrow.invoices(invoiceId);
+        assertEq(uint256(status), uint256(Escrow.InvoiceStatus.Paid));
+        assertEq(rejectingToken.balanceOf(address(rejectingEscrow)), AMOUNT);
+        assertEq(rejectingToken.balanceOf(buyer), 0);
+        assertEq(rejectingToken.balanceOf(seller), 0);
+
+        rejectingToken.setRejectTransfers(false);
+
+        vm.prank(seller);
+        rejectingEscrow.claimRelease(invoiceId);
+
+        (,,, Escrow.InvoiceStatus statusAfter,,) = rejectingEscrow.invoices(invoiceId);
+        assertEq(uint256(statusAfter), uint256(Escrow.InvoiceStatus.Released));
+        assertEq(rejectingToken.balanceOf(address(rejectingEscrow)), 0);
+        assertEq(rejectingToken.balanceOf(seller), AMOUNT);
+        assertEq(rejectingToken.balanceOf(buyer), 0);
     }
 
     function test_ClaimRelease_EmitsInvoiceReleased() public {
