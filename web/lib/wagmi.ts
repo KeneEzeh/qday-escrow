@@ -1,12 +1,12 @@
 import { createConfig, http, injected } from "wagmi";
 import { aevum } from "@/lib/chain";
-import { publicEnv } from "@/lib/env";
+import { networkDefaults } from "@/lib/env";
 
 export const wagmiConfig = createConfig({
   chains: [aevum],
   connectors: [injected()],
   transports: {
-    [aevum.id]: http(publicEnv.rpc),
+    [aevum.id]: http(networkDefaults.rpc),
   },
   ssr: true,
 });

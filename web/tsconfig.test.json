@@ -1,0 +1,36 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "lib": ["ES2020"],
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "outDir": ".test-out",
+    "rootDir": ".",
+    "types": ["node"],
+    "resolveJsonModule": true,
+    "isolatedModules": true
+  },
+  "include": [
+    "lib/create-invoice.live.test.ts",
+    "lib/invoice-deadlines.ts",
+    "lib/invoice-record.ts",
+    "lib/invoice-role.ts",
+    "lib/invoice-status.ts",
+    "lib/pay-invoice.live.test.ts",
+    "lib/pay-invoice.test.ts",
+    "lib/pay-invoice.ts",
+    "lib/env.ts",
+    "lib/errors.ts",
+    "lib/escrow-abi.ts",
+    "lib/parse-token-amount.ts",
+    "lib/parse-token-amount.test.ts",
+    "lib/resolve-invoice-created.ts",
+    "lib/resolve-invoice-created.test.ts",
+    "lib/validate-create-invoice.ts",
+    "lib/validate-create-invoice.test.ts"
+  ],
+  "exclude": ["node_modules"]
+}

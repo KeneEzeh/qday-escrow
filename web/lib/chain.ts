@@ -1,8 +1,8 @@
 import { defineChain } from "viem";
-import { publicEnv } from "@/lib/env";
+import { networkDefaults } from "@/lib/env";
 
 export const aevum = defineChain({
-  id: publicEnv.chainId,
+  id: networkDefaults.chainId,
   name: "QDay Aevum",
   nativeCurrency: {
     name: "tQDAY",
@@ -11,13 +11,13 @@ export const aevum = defineChain({
   },
   rpcUrls: {
     default: {
-      http: [publicEnv.rpc],
+      http: [networkDefaults.rpc],
     },
   },
   blockExplorers: {
     default: {
       name: "QDay Explorer",
-      url: publicEnv.explorer,
+      url: networkDefaults.explorer,
     },
   },
   testnet: true,
