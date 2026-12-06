@@ -1,0 +1,4 @@
+# Local secrets. Never commit a real .env.
+.env
+.env.*
+!.env.example
