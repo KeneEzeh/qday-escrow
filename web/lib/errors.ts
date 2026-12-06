@@ -40,6 +40,11 @@ const contractErrorMessages: Record<string, string> = {
   InvalidInvoice: "This invoice cannot be paid in its current status.",
   UnauthorizedPayer: "Only the invoice buyer can pay.",
   PaymentWindowClosed: "The payment window has closed.",
+  PaymentWindowOpen: "The payment window is still open.",
+  ConfirmWindowClosed: "The confirmation window has closed.",
+  ConfirmWindowOpen: "The confirmation window is still open.",
+  Unauthorized: "You are not allowed to raise a dispute on this invoice.",
+  UnauthorizedResolver: "Only the on-chain resolver can resolve disputes.",
   SafeERC20FailedOperation: "The token transfer failed.",
 };
 
@@ -129,4 +134,62 @@ export function payInvoiceActionMessage(error: unknown, stage: "approve" | "pay"
     error,
     stage === "approve" ? "Could not approve the token." : "Could not pay the invoice.",
   );
+}
+
+export function lifecycleActionMessage(
+  error: unknown,
+  action:
+    | "confirmDelivery"
+    | "refundBySeller"
+    | "claimRelease"
+    | "raiseDispute"
+    | "expireInvoice",
+): string {
+  if (isUserRejection(error)) {
+    return "Request rejected in the wallet.";
+  }
+  const name = errorName(error);
+  if (name === "ChainMismatchError" || name === "ChainNotConfiguredError") {
+    return "Wallet is not on QDay Aevum (chain ID 44005). The transaction was not sent.";
+  }
+  const decoded = decodeEscrowErrorName(error);
+  if (decoded === "UnauthorizedPayer") {
+    if (action === "confirmDelivery") {
+      return "Only the invoice buyer can confirm delivery.";
+    }
+    if (action === "refundBySeller" || action === "claimRelease") {
+      return "Only the invoice seller can do this.";
+    }
+  }
+  if (decoded === "InvalidInvoice") {
+    return "This invoice cannot be used for this action in its current status.";
+  }
+  if (decoded && contractErrorMessages[decoded]) {
+    return contractErrorMessages[decoded];
+  }
+  if (decoded) {
+    return `The contract reverted (${decoded}).`;
+  }
+  return walletActionMessage(error, "The invoice action could not be completed.");
+}
+
+export function resolveDisputeActionMessage(error: unknown): string {
+  if (isUserRejection(error)) {
+    return "Request rejected in the wallet.";
+  }
+  const name = errorName(error);
+  if (name === "ChainMismatchError" || name === "ChainNotConfiguredError") {
+    return "Wallet is not on QDay Aevum (chain ID 44005). The transaction was not sent.";
+  }
+  const decoded = decodeEscrowErrorName(error);
+  if (decoded === "InvalidInvoice") {
+    return "This invoice is not Disputed and cannot be resolved.";
+  }
+  if (decoded && contractErrorMessages[decoded]) {
+    return contractErrorMessages[decoded];
+  }
+  if (decoded) {
+    return `The contract reverted (${decoded}).`;
+  }
+  return walletActionMessage(error, "The dispute could not be resolved.");
 }

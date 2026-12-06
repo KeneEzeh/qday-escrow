@@ -69,9 +69,10 @@ export function InvoicePayPanel({
   const showActions = evaluation.role === "buyer";
 
   return (
-    <section className="rounded-lg border border-zinc-200 p-6 dark:border-zinc-800">
-      <h2 className="text-lg font-medium">Pay invoice</h2>
-      <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+    <section className="panel">
+      <p className="kicker">Transfer</p>
+      <h2 className="mt-2 text-xl font-medium text-white">Pay invoice</h2>
+      <p className="mt-1 muted">
         Buyer pays the exact invoice amount in {symbol}. Approval uses that
         exact amount only. Payment is a separate confirmation.
       </p>
@@ -108,11 +109,12 @@ export function InvoicePayPanel({
       </dl>
 
       {evaluation.blocker ? (
-        <p className="mt-3 rounded-md bg-zinc-100 px-3 py-2 text-sm text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
+        <p className="mt-3 notice">
           {payBlockerMessage(evaluation.blocker)}
         </p>
       ) : null}
 
+      <div aria-live="polite">
       {phase.status === "approving-signature" ? (
         <p className="mt-3 text-sm">Waiting for approval signature…</p>
       ) : null}
@@ -137,8 +139,14 @@ export function InvoicePayPanel({
       {phase.status === "unverified" ? (
         <TxLine label={phase.message} hash={phase.hash} />
       ) : null}
+      {phase.status === "unattributed" ? (
+        <TxLine label={phase.message} hash={phase.hash} />
+      ) : null}
+      {phase.status === "status-unavailable" ? (
+        <TxLine label={phase.message} hash={phase.hash} />
+      ) : null}
       {phase.status === "error" ? (
-        <p className="mt-3 text-sm text-red-600">
+        <p className="mt-3 text-sm text-rose-400">
           {phase.message}
           {phase.hash ? (
             <>
@@ -155,6 +163,7 @@ export function InvoicePayPanel({
           ) : null}
         </p>
       ) : null}
+      </div>
 
       {showActions ? (
         <div className="mt-4 flex flex-wrap gap-3">
@@ -162,7 +171,7 @@ export function InvoicePayPanel({
             type="button"
             disabled={busy || !evaluation.canApprove}
             onClick={() => void approve()}
-            className="rounded-md border border-zinc-300 px-4 py-2 text-sm disabled:opacity-50 dark:border-zinc-600"
+            className="btn-ghost"
           >
             {busy && (phaseKind === "approving-signature" || phaseKind === "approving-receipt")
               ? "Approving…"
@@ -172,18 +181,22 @@ export function InvoicePayPanel({
             type="button"
             disabled={busy || !evaluation.canPay}
             onClick={() => void pay()}
-            className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+            className="btn-primary"
           >
             {busy && (phaseKind === "paying-signature" || phaseKind === "paying-receipt")
               ? "Paying…"
               : "Confirm payment"}
           </button>
-          {phase.status === "error" || phase.status === "approved" || phase.status === "unverified" ? (
+          {phase.status === "error" ||
+          phase.status === "approved" ||
+          phase.status === "unverified" ||
+          phase.status === "unattributed" ||
+          phase.status === "status-unavailable" ? (
             <button
               type="button"
               disabled={busy}
               onClick={reset}
-              className="rounded-md border border-zinc-300 px-4 py-2 text-sm disabled:opacity-50 dark:border-zinc-600"
+              className="btn-ghost"
             >
               Reset status
             </button>

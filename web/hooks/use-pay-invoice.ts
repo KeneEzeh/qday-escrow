@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePublicClient, useWriteContract } from "wagmi";
 import type { Address, Hash, PublicClient } from "viem";
@@ -11,16 +11,25 @@ import { publicConfig } from "@/lib/env";
 import { payInvoiceActionMessage } from "@/lib/errors";
 import { normalizeInvoice } from "@/lib/invoice-record";
 import {
-  acquireSubmissionLock,
   evaluatePay,
   exactApprovalAmount,
   isUnlimitedApproval,
   payBlockerMessage,
-  releaseSubmissionLock,
   verifyApprovalReceipt,
   verifyPaymentReceipt,
   type PayPhaseKind,
 } from "@/lib/pay-invoice";
+import { useWriteSession } from "@/hooks/use-write-session";
+import {
+  beginWrite,
+  discoveryInvalidationKey,
+  finishWrite,
+  isCurrentWrite,
+  receiptSenderMatches,
+  senderMismatchMessage,
+  shouldInvalidateDiscovery,
+  shouldShowDuplicateSubmit,
+} from "@/lib/write-session";
 
 export type PayInvoicePhase =
   | { status: "idle" }
@@ -31,6 +40,8 @@ export type PayInvoicePhase =
   | { status: "paying-receipt"; hash: Hash }
   | { status: "paid"; hash: Hash }
   | { status: "unverified"; hash: Hash; message: string }
+  | { status: "unattributed"; hash: Hash; message: string }
+  | { status: "status-unavailable"; hash: Hash; message: string }
   | { status: "error"; message: string; hash?: Hash; stage?: "approve" | "pay" };
 
 async function readPaySnapshot(
@@ -103,7 +114,9 @@ export function usePayInvoice(input: {
   const publicClient = usePublicClient({ chainId: aevum.id });
   const { writeContractAsync } = useWriteContract();
   const [phase, setPhase] = useState<PayInvoicePhase>({ status: "idle" });
-  const inFlight = useRef(false);
+  const session = useWriteSession(input.connected, input.chainId, () => {
+    setPhase({ status: "idle" });
+  });
 
   const reset = useCallback(() => {
     setPhase({ status: "idle" });
@@ -111,16 +124,27 @@ export function usePayInvoice(input: {
 
   const run = useCallback(
     async (stage: "approve" | "pay"): Promise<PayInvoicePhase> => {
-      const fail = (next: Extract<PayInvoicePhase, { status: "error" }>) => {
-        setPhase(next);
-        return next;
-      };
-      if (!acquireSubmissionLock(inFlight)) {
-        return fail({
+      const started = beginWrite(session, {
+        account: input.connected,
+        chainId: input.chainId,
+      });
+      if (!started.ok) {
+        const next: PayInvoicePhase = {
           status: "error",
           message: "A transaction is already in progress.",
-        });
+        };
+        if (shouldShowDuplicateSubmit(started)) {
+          setPhase(next);
+        }
+        return next;
       }
+      const fail = (next: Extract<PayInvoicePhase, { status: "error" }>) => {
+        if (isCurrentWrite(session, started.generation)) {
+          setPhase(next);
+        }
+        return next;
+      };
+      const actor = input.connected;
       let hash: Hash | undefined;
       try {
         const escrowAddress =
@@ -136,7 +160,7 @@ export function usePayInvoice(input: {
         if (input.invoiceId === undefined) {
           return fail({ status: "error", message: "Invoice ID is invalid." });
         }
-        if (input.connected === undefined) {
+        if (actor === undefined) {
           return fail({
             status: "error",
             message: payBlockerMessage("wallet-disconnected"),
@@ -153,10 +177,10 @@ export function usePayInvoice(input: {
           publicClient,
           escrowAddress,
           input.invoiceId,
-          input.connected,
+          actor,
         );
         const evaluation = evaluatePay({
-          connected: input.connected,
+          connected: actor,
           chainId: input.chainId,
           expectedChainId: aevum.id,
           escrowStatus: publicConfig.escrow.status,
@@ -196,23 +220,52 @@ export function usePayInvoice(input: {
               message: "Unlimited token approval is not permitted.",
             });
           }
-          setPhase({ status: "approving-signature" });
+          if (isCurrentWrite(session, started.generation)) {
+            setPhase({ status: "approving-signature" });
+          }
           hash = await writeContractAsync({
             address: snapshot.tokenAddress,
             abi: erc20Abi,
             functionName: "approve",
             args: [escrowAddress, value],
             chainId: aevum.id,
-            account: input.connected,
+            account: actor,
           });
-          setPhase({ status: "approving-receipt", hash });
+          if (isCurrentWrite(session, started.generation)) {
+            setPhase({ status: "approving-receipt", hash });
+          }
           const receipt = await publicClient.waitForTransactionReceipt({ hash });
-          const allowance = await publicClient.readContract({
-            address: snapshot.tokenAddress,
-            abi: erc20Abi,
-            functionName: "allowance",
-            args: [input.connected, escrowAddress],
-          });
+          if (!receiptSenderMatches(receipt.from, actor)) {
+            const next: PayInvoicePhase = {
+              status: "unattributed",
+              hash: receipt.transactionHash,
+              message: `${senderMismatchMessage(receipt.from)} Payment was not sent.`,
+            };
+            if (isCurrentWrite(session, started.generation)) {
+              setPhase(next);
+            }
+            return next;
+          }
+          let allowance: bigint;
+          try {
+            allowance = await publicClient.readContract({
+              address: snapshot.tokenAddress,
+              abi: erc20Abi,
+              functionName: "allowance",
+              args: [actor, escrowAddress],
+            });
+          } catch {
+            const next: PayInvoicePhase = {
+              status: "status-unavailable",
+              hash: receipt.transactionHash,
+              message:
+                "Approval was confirmed, but allowance could not be re-read. Payment was not sent.",
+            };
+            if (isCurrentWrite(session, started.generation)) {
+              setPhase(next);
+            }
+            return next;
+          }
           const verified = verifyApprovalReceipt({
             receiptStatus: receipt.status,
             allowance,
@@ -235,12 +288,22 @@ export function usePayInvoice(input: {
               stage: "approve",
             });
           }
-          await input.refetch();
+          if (
+            shouldInvalidateDiscovery({
+              receiptStatus: receipt.status,
+              senderMatched: true,
+            }) &&
+            isCurrentWrite(session, started.generation)
+          ) {
+            await input.refetch();
+          }
           const next: PayInvoicePhase = {
             status: "approved",
             hash: receipt.transactionHash,
           };
-          setPhase(next);
+          if (isCurrentWrite(session, started.generation)) {
+            setPhase(next);
+          }
           return next;
         }
 
@@ -250,31 +313,83 @@ export function usePayInvoice(input: {
             message: "Approve the exact invoice amount and wait for confirmation before paying.",
           });
         }
-        setPhase({ status: "paying-signature" });
+        if (isCurrentWrite(session, started.generation)) {
+          setPhase({ status: "paying-signature" });
+        }
         hash = await writeContractAsync({
           address: escrowAddress,
           abi: escrowAbi,
           functionName: "payInvoice",
           args: [input.invoiceId],
           chainId: aevum.id,
-          account: input.connected,
+          account: actor,
         });
-        setPhase({ status: "paying-receipt", hash });
+        if (isCurrentWrite(session, started.generation)) {
+          setPhase({ status: "paying-receipt", hash });
+        }
         const receipt = await publicClient.waitForTransactionReceipt({ hash });
-        const paidInvoice = normalizeInvoice(
-          await publicClient.readContract({
-            address: escrowAddress,
-            abi: escrowAbi,
-            functionName: "invoices",
-            args: [input.invoiceId],
-          }),
-        );
+        if (!receiptSenderMatches(receipt.from, actor)) {
+          const next: PayInvoicePhase = {
+            status: "unattributed",
+            hash: receipt.transactionHash,
+            message: senderMismatchMessage(receipt.from),
+          };
+          if (isCurrentWrite(session, started.generation)) {
+            setPhase(next);
+          }
+          return next;
+        }
+        let paidStatus: number | undefined;
+        let readFailed = false;
+        try {
+          paidStatus = normalizeInvoice(
+            await publicClient.readContract({
+              address: escrowAddress,
+              abi: escrowAbi,
+              functionName: "invoices",
+              args: [input.invoiceId],
+            }),
+          )?.status;
+        } catch {
+          readFailed = true;
+        }
+        if (
+          shouldInvalidateDiscovery({
+            receiptStatus: receipt.status,
+            senderMatched: true,
+          })
+        ) {
+          await queryClient.invalidateQueries({
+            queryKey: discoveryInvalidationKey(escrowAddress, actor),
+          });
+          if (isCurrentWrite(session, started.generation)) {
+            await input.refetch();
+          }
+        }
+        if (receipt.status !== "success") {
+          return fail({
+            status: "error",
+            message: "The payment transaction reverted on-chain.",
+            hash: receipt.transactionHash,
+            stage: "pay",
+          });
+        }
+        if (readFailed) {
+          const next: PayInvoicePhase = {
+            status: "status-unavailable",
+            hash: receipt.transactionHash,
+            message:
+              "The payment transaction was confirmed, but invoice status could not be re-read.",
+          };
+          if (isCurrentWrite(session, started.generation)) {
+            setPhase(next);
+          }
+          return next;
+        }
         const verified = verifyPaymentReceipt({
           receiptStatus: receipt.status,
-          invoiceStatus: paidInvoice?.status,
+          invoiceStatus: paidStatus,
         });
-        await queryClient.invalidateQueries({ queryKey: ["invoice-discovery"] });
-        await input.refetch();
         if (verified.status === "reverted") {
           return fail({
             status: "error",
@@ -290,14 +405,18 @@ export function usePayInvoice(input: {
             message:
               "The payment transaction was confirmed, but on-chain invoice status is not Paid.",
           };
-          setPhase(next);
+          if (isCurrentWrite(session, started.generation)) {
+            setPhase(next);
+          }
           return next;
         }
         const next: PayInvoicePhase = {
           status: "paid",
           hash: receipt.transactionHash,
         };
-        setPhase(next);
+        if (isCurrentWrite(session, started.generation)) {
+          setPhase(next);
+        }
         return next;
       } catch (caught) {
         return fail({
@@ -307,7 +426,7 @@ export function usePayInvoice(input: {
           stage,
         });
       } finally {
-        releaseSubmissionLock(inFlight);
+        finishWrite(session);
       }
     },
     [
@@ -317,6 +436,7 @@ export function usePayInvoice(input: {
       input.refetch,
       publicClient,
       queryClient,
+      session,
       writeContractAsync,
     ],
   );

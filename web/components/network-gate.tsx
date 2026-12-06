@@ -12,11 +12,10 @@ export function NetworkGate() {
   }
 
   return (
-    <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 dark:border-amber-700 dark:bg-amber-950/40">
-      <h2 className="text-sm font-semibold text-amber-950 dark:text-amber-100">
-        Wrong network
-      </h2>
-      <p className="mt-1 text-sm text-amber-900 dark:text-amber-200">
+    <div className="panel border-amber-300/30">
+      <p className="kicker">Course correction</p>
+      <h2 className="mt-2 text-lg font-medium text-amber-100">Wrong network</h2>
+      <p className="mt-1 text-sm text-amber-100/80">
         This app uses {aevum.name} (chain ID {aevum.id}).
         {chainId !== undefined ? ` Your wallet is on chain ${chainId}.` : ""}
       </p>
@@ -24,11 +23,11 @@ export function NetworkGate() {
         type="button"
         onClick={() => void switchToAevum()}
         disabled={isSwitching}
-        className="mt-3 rounded-md bg-amber-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-800 disabled:opacity-50 dark:bg-amber-200 dark:text-amber-950"
+        className="btn-primary mt-4"
       >
         {isSwitching ? "Switching…" : `Switch to ${aevum.name}`}
       </button>
-      {error ? <p className="mt-2 text-sm text-red-600">{error}</p> : null}
+      {error ? <p className="mt-2 text-sm text-rose-400">{error}</p> : null}
     </div>
   );
 }

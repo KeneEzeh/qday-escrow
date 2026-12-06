@@ -1,5 +1,5 @@
 import type { WalletRole } from "./invoice-role";
-import { invoiceStatus } from "./invoice-status";
+import { describeInvoiceStatus, invoiceStatus } from "./invoice-status";
 
 export type WindowTiming =
   | { kind: "unavailable"; reason: "block_time_unavailable" }
@@ -42,6 +42,9 @@ export function hypotheticalActions(input: {
   confirmation: WindowTiming | undefined;
 }): HypotheticalAction[] {
   const { status, role, payment, confirmation } = input;
+  if (!describeInvoiceStatus(status).known) {
+    return [];
+  }
 
   const timeNote = (timing: WindowTiming, openText: string, closedText: string) => {
     if (timing.kind === "unavailable") {

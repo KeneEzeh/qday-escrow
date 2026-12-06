@@ -17,11 +17,12 @@ export function ContractConfig() {
     !isAddressEqual(escrow.token, tusd8.tusd8Address);
 
   return (
-    <section className="space-y-4 rounded-lg border border-zinc-200 p-6 dark:border-zinc-800">
-      <h2 className="text-lg font-medium">Contract configuration</h2>
+    <section className="panel space-y-4">
+      <p className="kicker">Telemetry</p>
+      <h2 className="text-xl font-medium text-white">Contract configuration</h2>
 
       {publicConfig.errors.length > 0 ? (
-        <ul className="space-y-1 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">
+        <ul className="notice-error space-y-1">
           {publicConfig.errors.map((message) => (
             <li key={message}>{message}</li>
           ))}
@@ -29,7 +30,7 @@ export function ContractConfig() {
       ) : null}
 
       {publicConfig.escrow.status === "missing" ? (
-        <p className="rounded-md bg-zinc-100 px-3 py-2 text-sm text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
+        <p className="notice">
           Escrow contract has not been deployed.{" "}
           <code className="font-mono text-xs">NEXT_PUBLIC_ESCROW_ADDRESS</code> is
           empty. Escrow reads are skipped.
@@ -37,7 +38,7 @@ export function ContractConfig() {
       ) : null}
 
       {publicConfig.escrow.status === "invalid" ? (
-        <p className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">
+        <p className="notice-error">
           Escrow address is invalid and will not be used:{" "}
           <code className="font-mono text-xs">{publicConfig.escrow.raw}</code>
         </p>
@@ -59,7 +60,7 @@ export function ContractConfig() {
             <p className="text-zinc-500">Loading escrow configuration…</p>
           ) : null}
           {escrow.isError ? (
-            <p className="text-red-600">
+            <p className="text-rose-400">
               Failed to read escrow: {escrow.error?.message ?? "unknown error"}
             </p>
           ) : null}
@@ -88,17 +89,17 @@ export function ContractConfig() {
       ) : null}
 
       {tokenMismatch ? (
-        <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
+        <p className="notice-warn">
           Escrow <code className="font-mono text-xs">token()</code>{" "}
           {escrow.token ? shortAddress(escrow.token) : ""} does not match configured
           tUSD8 {tusd8.tusd8Address ? shortAddress(tusd8.tusd8Address) : ""}.
         </p>
       ) : null}
 
-      <div className="border-t border-zinc-200 pt-4 dark:border-zinc-800">
-        <h3 className="text-sm font-medium">Configured tUSD8</h3>
+      <div className="border-t border-cyan-200/10 pt-4">
+        <h3 className="text-sm font-medium text-white">Configured tUSD8</h3>
         {publicConfig.tusd8.status === "invalid" ? (
-          <p className="mt-2 text-sm text-red-600">
+          <p className="mt-2 text-sm text-rose-400">
             tUSD8 address is invalid: {publicConfig.tusd8.raw}
           </p>
         ) : null}
@@ -122,7 +123,7 @@ export function ContractConfig() {
               <p className="text-zinc-500">Loading tUSD8 metadata…</p>
             ) : null}
             {tusd8.isError ? (
-              <p className="text-red-600">
+              <p className="text-rose-400">
                 Failed to read tUSD8: {tusd8.error?.message ?? "unknown error"}
               </p>
             ) : null}
@@ -152,7 +153,7 @@ function ConfigRow({
   return (
     <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
       <dt className="w-40 shrink-0 font-mono text-xs text-zinc-500">{label}</dt>
-      <dd className="break-all font-mono text-xs text-zinc-800 dark:text-zinc-200">
+      <dd className="break-all font-mono text-xs text-cyan-50">
         {children}
       </dd>
     </div>
