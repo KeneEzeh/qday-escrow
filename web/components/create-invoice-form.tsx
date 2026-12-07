@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { isAddressEqual } from "viem";
 import { useAevumNetwork } from "@/hooks/use-aevum-network";
@@ -30,12 +30,17 @@ export function CreateInvoiceForm() {
   const escrow = useEscrowConfig();
   const token = useTokenMetadata(escrow.token);
   const tusd8 = useTusd8Metadata();
-  const { phase, createInvoice, reset } = useCreateInvoice(address);
-
+  const { phase, createInvoice, reset } = useCreateInvoice(address, chainId);
   const [buyerRaw, setBuyerRaw] = useState("");
   const [amountRaw, setAmountRaw] = useState("");
   const [step, setStep] = useState<"edit" | "review">("edit");
   const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    setStep("edit");
+    setSubmitted(false);
+    reset();
+  }, [address, chainId, reset]);
 
   const decimals = token.decimals;
   const symbol = token.symbol ?? tusd8.symbol ?? "tUSD8";
@@ -92,12 +97,41 @@ export function CreateInvoiceForm() {
     }
   }
 
+  if (phase.status === "unattributed") {
+    return (
+      <section className="panel">
+        <h2 className="text-xl font-medium text-white">Transaction confirmed</h2>
+        <p className="mt-2 muted">{phase.message}</p>
+        <p className="mt-2 break-all font-mono text-xs">
+          <a
+            href={explorerTxUrl(phase.hash)}
+            target="_blank"
+            rel="noreferrer"
+            className="underline underline-offset-2"
+          >
+            {phase.hash}
+          </a>
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setStep("edit");
+            reset();
+          }}
+          className="btn-ghost mt-4"
+        >
+          Back
+        </button>
+      </section>
+    );
+  }
+
   if (phase.status === "unverified") {
     return (
-      <section className="rounded-lg border border-zinc-200 p-6 dark:border-zinc-800">
-        <h2 className="text-lg font-medium">Transaction confirmed</h2>
-        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{phase.message}</p>
-        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+      <section className="panel">
+        <h2 className="text-xl font-medium text-white">Transaction confirmed</h2>
+        <p className="mt-2 muted">{phase.message}</p>
+        <p className="mt-2 muted">
           This was not a revert. Inspect the transaction on the explorer.
         </p>
         <p className="mt-2 break-all font-mono text-xs">
@@ -116,7 +150,7 @@ export function CreateInvoiceForm() {
             setStep("edit");
             reset();
           }}
-          className="mt-4 rounded-md border border-zinc-300 px-4 py-2 text-sm dark:border-zinc-600"
+          className="btn-ghost mt-4"
         >
           Back
         </button>
@@ -127,9 +161,9 @@ export function CreateInvoiceForm() {
   if (phase.status === "success") {
     const invoiceHref = `/invoices/${phase.invoiceId.toString()}?tx=${phase.hash}`;
     return (
-      <section className="rounded-lg border border-zinc-200 p-6 dark:border-zinc-800">
-        <h2 className="text-lg font-medium">Invoice created</h2>
-        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+      <section className="panel">
+        <h2 className="text-xl font-medium text-white">Invoice created</h2>
+        <p className="mt-2 muted">
           Invoice {phase.invoiceId.toString()} was confirmed on-chain.
         </p>
         <p className="mt-2 break-all font-mono text-xs">
@@ -146,7 +180,7 @@ export function CreateInvoiceForm() {
           <button
             type="button"
             onClick={() => router.push(invoiceHref)}
-            className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900"
+            className="btn-primary"
           >
             View invoice
           </button>
@@ -159,7 +193,7 @@ export function CreateInvoiceForm() {
               setSubmitted(false);
               reset();
             }}
-            className="rounded-md border border-zinc-300 px-4 py-2 text-sm dark:border-zinc-600"
+            className="btn-ghost"
           >
             Create another
           </button>
@@ -169,9 +203,10 @@ export function CreateInvoiceForm() {
   }
 
   return (
-    <section className="rounded-lg border border-zinc-200 p-6 dark:border-zinc-800">
-      <h2 className="text-lg font-medium">Create invoice</h2>
-      <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+    <section className="panel">
+      <p className="kicker">Launch</p>
+      <h2 className="mt-2 text-xl font-medium text-white">Create invoice</h2>
+      <p className="mt-1 muted">
         Seller creates an invoice for a buyer to pay in {symbol}. Amounts use{" "}
         {decimals ?? "on-chain"} decimal precision
         {decimals === 6 ? " (tUSD8 uses 6 decimals)" : ""}. Review before the
@@ -179,13 +214,13 @@ export function CreateInvoiceForm() {
       </p>
 
       {blocker ? (
-        <p className="mt-3 rounded-md bg-zinc-100 px-3 py-2 text-sm text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
+        <p className="mt-3 notice">
           {createInvoiceBlockerMessage(blocker)}
         </p>
       ) : null}
 
       {tokenMismatch ? (
-        <p className="mt-3 text-sm text-amber-800 dark:text-amber-200">
+        <p className="mt-3 text-sm text-amber-200">
           Escrow token is not the configured tUSD8 address. Amounts still use the
           escrow token decimals.
         </p>
@@ -209,10 +244,10 @@ export function CreateInvoiceForm() {
               disabled={busy || blocker !== null}
               onChange={(event) => setBuyerRaw(event.target.value)}
               placeholder="0x…"
-              className="rounded-md border border-zinc-300 bg-transparent px-3 py-2 font-mono text-sm disabled:opacity-50 dark:border-zinc-600"
+              className="field"
             />
             {submitted && parsed.messages.buyer ? (
-              <span className="text-red-600">{parsed.messages.buyer}</span>
+              <span className="text-rose-400">{parsed.messages.buyer}</span>
             ) : null}
           </label>
           <label className="flex flex-col gap-1 text-sm">
@@ -225,16 +260,16 @@ export function CreateInvoiceForm() {
               disabled={busy || blocker !== null}
               onChange={(event) => setAmountRaw(event.target.value)}
               placeholder={decimals === 6 ? "0.000001" : "0"}
-              className="rounded-md border border-zinc-300 bg-transparent px-3 py-2 font-mono text-sm disabled:opacity-50 dark:border-zinc-600"
+              className="field"
             />
             {submitted && parsed.messages.amount ? (
-              <span className="text-red-600">{parsed.messages.amount}</span>
+              <span className="text-rose-400">{parsed.messages.amount}</span>
             ) : null}
           </label>
           <button
             type="submit"
             disabled={blocker !== null}
-            className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+            className="btn-primary"
           >
             Review invoice
           </button>
@@ -264,7 +299,7 @@ export function CreateInvoiceForm() {
               </span>
             </dd>
             <dt className="text-zinc-500">Seller</dt>
-            <dd className="font-mono">
+            <dd className="font-mono" title={address}>
               {address ? shortAddress(address) : "—"}
             </dd>
             <dt className="text-zinc-500">Escrow</dt>
@@ -289,7 +324,7 @@ export function CreateInvoiceForm() {
             </p>
           ) : null}
           {phase.status === "error" ? (
-            <p className="text-red-600">
+            <p className="text-rose-400">
               {phase.message}
               {phase.hash ? (
                 <>
@@ -311,7 +346,7 @@ export function CreateInvoiceForm() {
               type="button"
               onClick={() => void onConfirm()}
               disabled={busy || blocker !== null}
-              className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+              className="btn-primary"
             >
               {busy ? "Working…" : "Confirm in wallet"}
             </button>
@@ -322,7 +357,7 @@ export function CreateInvoiceForm() {
                 setStep("edit");
                 reset();
               }}
-              className="rounded-md border border-zinc-300 px-4 py-2 text-sm disabled:opacity-50 dark:border-zinc-600"
+              className="btn-ghost"
             >
               Back
             </button>

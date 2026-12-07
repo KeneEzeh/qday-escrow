@@ -15,10 +15,20 @@
   },
   "include": [
     "lib/create-invoice.live.test.ts",
+    "lib/invoice-lifecycle.live.test.ts",
+    "lib/invoice-lifecycle.test.ts",
+    "lib/invoice-lifecycle.ts",
     "lib/invoice-deadlines.ts",
     "lib/invoice-record.ts",
     "lib/invoice-role.ts",
     "lib/invoice-status.ts",
+    "lib/invoice-status.test.ts",
+    "lib/journeys.test.ts",
+    "lib/log-scan.ts",
+    "lib/log-scan.test.ts",
+    "lib/resolve-dispute.live.test.ts",
+    "lib/resolve-dispute.test.ts",
+    "lib/resolve-dispute.ts",
     "lib/pay-invoice.live.test.ts",
     "lib/pay-invoice.test.ts",
     "lib/pay-invoice.ts",
@@ -30,7 +40,9 @@
     "lib/resolve-invoice-created.ts",
     "lib/resolve-invoice-created.test.ts",
     "lib/validate-create-invoice.ts",
-    "lib/validate-create-invoice.test.ts"
+    "lib/validate-create-invoice.test.ts",
+    "lib/write-session.ts",
+    "lib/write-session.test.ts"
   ],
   "exclude": ["node_modules"]
 }

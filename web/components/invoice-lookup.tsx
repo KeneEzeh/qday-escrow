@@ -21,15 +21,19 @@ export function InvoiceLookup() {
   }
 
   return (
-    <section className="rounded-lg border border-zinc-200 p-6 dark:border-zinc-800">
-      <h2 className="text-lg font-medium">Look up invoice by ID</h2>
-      <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-        Invoice discovery is not implemented. Enter an ID to read that invoice
-        from the escrow contract. No sample IDs are provided.
+    <section className="panel">
+      <p className="kicker">Nav chart</p>
+      <h2 className="mt-2 text-xl font-medium text-white">Look up invoice by ID</h2>
+      <p className="mt-1 text-sm leading-relaxed text-zinc-400">
+        Enter a positive integer ID to read that invoice from the escrow
+        contract. Connected wallets also see discovered invoices on the
+        dashboard. No sample IDs are provided.
       </p>
-      <form onSubmit={onSubmit} className="mt-4 flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="text-zinc-500">Invoice ID</span>
+      <form onSubmit={onSubmit} className="mt-5 flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+            Invoice ID
+          </span>
           <input
             type="text"
             inputMode="numeric"
@@ -40,17 +44,18 @@ export function InvoiceLookup() {
               setError(null);
             }}
             placeholder="e.g. 1"
-            className="w-40 rounded-md border border-zinc-300 bg-transparent px-3 py-2 font-mono text-sm dark:border-zinc-600"
+            className="field w-44"
           />
         </label>
-        <button
-          type="submit"
-          className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900"
-        >
+        <button type="submit" className="btn-primary">
           View invoice
         </button>
       </form>
-      {error ? <p className="mt-2 text-sm text-red-600">{error}</p> : null}
+      {error ? (
+        <p className="mt-3 text-sm text-rose-400" role="alert">
+          {error}
+        </p>
+      ) : null}
     </section>
   );
 }

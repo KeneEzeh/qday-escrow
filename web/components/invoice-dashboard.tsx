@@ -53,11 +53,12 @@ export function InvoiceDashboard() {
   }
 
   return (
-    <section className="space-y-4 rounded-lg border border-zinc-200 p-6 dark:border-zinc-800">
+    <section className="panel space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-medium">Your invoices</h2>
-          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="kicker">Manifest</p>
+          <h2 className="mt-2 text-xl font-medium text-white">Your invoices</h2>
+          <p className="mt-1 muted">
             Discovered from InvoiceCreated (seller/buyer) and, if you are the
             resolver, InvoiceDisputed. Current fields come from invoices(id).
           </p>
@@ -66,14 +67,14 @@ export function InvoiceDashboard() {
           type="button"
           onClick={() => void discovery.refetch()}
           disabled={discovery.isFetching || discovery.escrowAddress === undefined}
-          className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-600 dark:hover:bg-zinc-800"
+          className="btn-ghost px-3 py-1.5 text-xs"
         >
           {discovery.isFetching ? "Refreshing…" : "Refresh"}
         </button>
       </div>
 
       {discovery.escrowAddress === undefined ? (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="muted">
           Escrow is not configured. Discovery does not query the chain.
         </p>
       ) : null}
@@ -83,14 +84,14 @@ export function InvoiceDashboard() {
       ) : null}
 
       {discovery.isError ? (
-        <p className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">
+        <p className="notice-error">
           Discovery failed: {discovery.error?.message ?? "unknown error"}. Results
           are not shown as complete.
         </p>
       ) : null}
 
       {discovery.data && !discovery.data.complete ? (
-        <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
+        <div className="notice-warn">
           <p className="font-medium">Results may be incomplete</p>
           <ul className="mt-1 list-disc pl-5">
             {discovery.data.incompleteReasons.map((reason) => (
@@ -101,7 +102,7 @@ export function InvoiceDashboard() {
       ) : null}
 
       {discovery.data?.readFailures.length ? (
-        <div className="text-sm text-red-700 dark:text-red-300">
+        <div className="text-sm text-rose-300">
           Failed invoices(id) reads:{" "}
           {discovery.data.readFailures
             .map((failure) => `#${failure.id.toString()}: ${failure.message}`)
@@ -158,7 +159,7 @@ export function InvoiceDashboard() {
               No invoices found for this wallet in the scanned block range.
             </p>
           ) : (
-            <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
+            <ul className="divide-y divide-cyan-200/10">
               {rows.map((item) => (
                 <InvoiceRow
                   key={item.id.toString()}
@@ -194,10 +195,11 @@ function FilterButton({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={`rounded-full px-3 py-1 text-xs font-medium ${
         active
-          ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-          : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+          ? "bg-amber-300 text-zinc-950"
+          : "border border-cyan-200/20 bg-white/5 text-cyan-100"
       }`}
     >
       {children}
@@ -231,9 +233,9 @@ function InvoiceRow({
     <li className="py-3">
       <Link href={`/invoices/${id.toString()}`} className="block hover:opacity-80">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="font-medium">
+          <p className="font-medium text-white">
             Invoice {id.toString()}{" "}
-            <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-normal dark:bg-zinc-800">
+            <span className="chip font-normal normal-case tracking-normal">
               {statusInfo.label}
             </span>
           </p>
@@ -242,7 +244,8 @@ function InvoiceRow({
           </p>
         </div>
         <p className="mt-1 font-mono text-xs text-zinc-500">
-          Seller {shortAddress(seller)} · Buyer {shortAddress(buyer)}
+          Seller <span title={seller}>{shortAddress(seller)}</span> · Buyer{" "}
+          <span title={buyer}>{shortAddress(buyer)}</span>
         </p>
         <p className="mt-1 text-xs text-zinc-500">
           Created {formatUnixSeconds(createdAt)} · {sources.join(", ")}

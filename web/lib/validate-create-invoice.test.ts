@@ -81,6 +81,14 @@ describe("createInvoiceBlocker (mocked)", () => {
   it("allows a connected Aevum seller when escrow and decimals are present", () => {
     assert.equal(createInvoiceBlocker(base), null);
   });
+
+  it("blocks the on-chain resolver from creating an invoice", () => {
+    assert.equal(createInvoiceBlocker({ ...base, seller: resolver }), "seller-is-resolver");
+  });
+
+  it("blocks when token decimals have not loaded", () => {
+    assert.equal(createInvoiceBlocker({ ...base, decimals: undefined }), "token-decimals-unavailable");
+  });
 });
 
 describe("parseCreateInvoiceFields (mocked)", () => {

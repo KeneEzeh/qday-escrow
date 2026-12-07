@@ -37,6 +37,8 @@ export type PayPhaseKind =
   | "paying-receipt"
   | "paid"
   | "unverified"
+  | "unattributed"
+  | "status-unavailable"
   | "error";
 
 const UINT256_MAX = (BigInt(1) << BigInt(256)) - BigInt(1);
