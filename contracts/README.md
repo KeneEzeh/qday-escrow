@@ -65,10 +65,9 @@ Do not treat these commands, or the results below, as an independent security au
 ### Latest local results (Shanghai, solc 0.8.37)
 
 - **105** `EscrowTest` tests passed.
-- **2** `CounterTest` tests passed.
 - **1** `EscrowInvariantTest` test passed (`invariant_escrowBalanceCoversPaidAndDisputed`).
 - `EscrowInvariantTest` campaign: **256 runs**, **depth 500**, **128,000 calls** (via `EscrowHandler`).
-- Full suite previously passed **108** tests (`EscrowTest` + `CounterTest` + `EscrowInvariantTest`).
+- Full suite: **106** tests (`EscrowTest` + `EscrowInvariantTest`).
 
 `EscrowInvariantTest` asserts that the escrow’s token balance is at least the sum of amounts on invoices in `Paid` or `Disputed`. Donations can make the balance larger. It does **not** prove the contract is free of vulnerabilities.
 
@@ -79,12 +78,17 @@ Copy `.env.example` to `.env` in `contracts/`. **Never commit `.env` or any priv
 | Variable | Purpose |
 |---|---|
 | `PRIVATE_KEY` | Deployer key (hex). Read by the script; never printed. |
-| `TUSD8_ADDRESS` | Token passed to the constructor (use official tUSD8 on Aevum). |
+| `TUSD8_ADDRESS` | Token passed to the constructor. `.env.example` sets the official Aevum tUSD8 address. |
 | `RESOLVER_ADDRESS` | Immutable address with exclusive dispute-resolution authority. Optional operational choice: a multisig; not implemented in Escrow. |
 | `PAYMENT_WINDOW` | Payment window in seconds. |
 | `CONFIRM_WINDOW` | Confirmation window in seconds. |
 
-`script/DeployEscrow.s.sol` reverts unless `block.chainid == 44005`. It then checks that the token has code and that resolver and windows satisfy the constructor rules, **before** `vm.startBroadcast`.
+`script/DeployEscrow.s.sol` reverts unless `block.chainid == 44005` (`WrongChain`). Before `vm.startBroadcast` it also checks:
+
+- Token is nonzero (`ZeroTokenAddress`) and has deployed contract code (`TokenHasNoCode`).
+- `IERC20Decimals(token).decimals()` **succeeds**. If that call reverts (missing or unsupported `decimals()`), the script stops and nothing is broadcast.
+- The returned value equals `EXPECTED_TUSD8_DECIMALS` (`6`). Any other successful return reverts `UnexpectedDecimals(uint8)` and stops before broadcast.
+- Resolver is nonzero (`ZeroResolverAddress`); windows are nonzero and `<= 365 days` (`InvalidWindow` / `WindowTooLong`).
 
 ### Deployment command — TESTNET ONLY
 

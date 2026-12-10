@@ -27,27 +27,31 @@ export function AppShell({
         }}
       />
       <div className="relative mx-auto flex max-w-3xl flex-col gap-7 px-6 py-10 sm:py-14">
-        <header className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-          <div className="max-w-xl">
-            {back ? (
-              <Link
-                href={back.href}
-                className="text-xs font-mono uppercase tracking-[0.2em] text-cyan-200/70 no-underline hover:text-amber-200"
-              >
-                ← {back.label}
-              </Link>
-            ) : null}
-            {eyebrow ? <p className={`kicker ${back ? "mt-3" : ""}`}>{eyebrow}</p> : null}
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-              {title}
-            </h1>
-            {lead ? (
-              <p className="mt-3 max-w-prose text-sm leading-relaxed text-zinc-400">
-                {lead}
-              </p>
-            ) : null}
+        <header className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+            <div className="min-w-[min(100%,16rem)] flex-1">
+              {back ? (
+                <Link
+                  href={back.href}
+                  className="text-xs font-mono uppercase tracking-[0.2em] text-cyan-200/70 no-underline hover:text-amber-200"
+                >
+                  ← {back.label}
+                </Link>
+              ) : null}
+              {eyebrow ? <p className={`kicker ${back ? "mt-3" : ""}`}>{eyebrow}</p> : null}
+              <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+                {title}
+              </h1>
+            </div>
+            <div className="shrink-0">
+              <ConnectWallet />
+            </div>
           </div>
-          <ConnectWallet />
+          {lead ? (
+            <p className="max-w-prose text-sm leading-relaxed text-zinc-400">
+              {lead}
+            </p>
+          ) : null}
         </header>
         {children}
       </div>
