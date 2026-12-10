@@ -2,3 +2,8 @@
 .env
 .env.*
 !.env.example
+
+# Foundry artifacts (do not commit live broadcasts or compiler output).
+contracts/broadcast/
+contracts/out/
+contracts/cache/
